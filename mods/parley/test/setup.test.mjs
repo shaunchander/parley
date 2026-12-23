@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
@@ -71,4 +71,14 @@ test("someone else's parley folder is left alone", () => {
   h.run(["remove"]);
   assert.equal(readFileSync(join(h.mod, "main.js"), "utf8"), "mine");
   assert.equal(h.rc(), RC);
+});
+
+test("the header mod Parley used to have is taken out, by setup and by remove", () => {
+  for (const args of [["claude"], ["remove"]]) {
+    const h = home(), layout = h.p(".config/herdr-app/layouts/mine.json"), old = h.p(".config/herdr-app/mods/parley-header");
+    writeFileSync(layout, '{ "mod": "parley-header" }\n'); symlinkSync(join(dirname(root), "parley-header"), old);
+    assert.equal(h.run(args).status, 0);
+    assert.equal(readFileSync(layout, "utf8"), '{ "mod": "pane" }\n');
+    assert(!readdirSync(dirname(old)).includes("parley-header"));
+  }
 });

@@ -76,21 +76,13 @@ Changed your mind? Run `~/parley/setup` again to pick different agents, or [take
 
 ### Switching between chat and terminal
 
-Click **Terminal** in the chat to go to the agent's normal terminal view. To come back, open Herdr's command palette and pick **Parley: open a chat**, then **Back to chat**. It's the same conversation either way.
+Click **Terminal** in the chat to go to the agent's normal terminal view. A small **Chat** button floats over it, and takes you back. Drag it wherever you like and it'll stay there. It's the same conversation either way.
+
+No button? It's gone after you restart Herdr, for example. Open Herdr's command palette, then pick **Parley: open a chat** and **Back to chat**.
 
 Wait for your agent to finish its turn before switching. The output of commands like `/context` doesn't come along, but your messages and replies do.
 
 If you start a brand new conversation in the terminal view, only Claude Code and Codex can bring it back to the chat.
-
-**Want a Chat button on your panes instead?** Add the second mod:
-```bash
-ln -s ~/parley/mods/parley-header ~/.config/herdr-app/mods/parley-header
-```
-Then, in your Herdr layout (they live in `~/.config/herdr-app/layouts`), change the pane header from `"pane"` to `"parley-header"`:
-```json
-"header": { "content": { "mod": "parley-header" } }
-```
-Using one of Herdr's built-in layouts? Make your own copy of it first, then edit that.
 
 ### Leaving a chat
 
@@ -110,7 +102,7 @@ Type `/` at the start of a message to see what your agent can do. In Codex, type
 
 ### Opening a new project
 
-The first time you use a folder, you'll be asked if you trust it. Claude Code and Codex ask in their normal terminal view, so say yes there and then come back to the chat. For other agents, parley asks you itself.
+The first time you use a folder, you'll be asked if you trust it. Claude Code and Codex ask in their normal terminal view, so say yes there, then come back with **Parley: open a chat** in Herdr's command palette. For other agents, parley asks you itself.
 
 This matters because a project can come with settings that run code on your computer. Only say yes to projects you trust!
 
@@ -144,7 +136,7 @@ Then run `~/parley/setup` again. Only Claude Code, Codex, OpenCode, and Antigrav
 - **`claude` still opens the terminal version.** Open a new pane first. If you have your own `claude` alias, parley leaves it alone, so remove the alias to use parley.
 - **"A chat needs … or newer."** parley runs your own copy of Claude Code or Codex, and it's a bit old. Update it and try again.
 - **"Cannot find package" when a chat opens.** Run `npm ci` in `~/parley/mods/parley`.
-- **There's no Chat button.** It's an [optional extra](#switching-between-chat-and-terminal). If you added it, check that the layout you edited is the one Herdr is using. The button only shows up in panes that parley started.
+- **"parley-header did not load".** That's from an older version, which had its Chat button in a second mod. Run `~/parley/setup` again to tidy it up.
 
 ## ⬆️ Updating
 
@@ -166,4 +158,4 @@ That undoes everything parley added. Your agents keep all their own conversation
 
 ## 📄 License
 
-[Apache 2.0](LICENSE). The pane header is a modified copy of [Herdr](https://herdr.dev)'s own.
+[Apache 2.0](LICENSE).

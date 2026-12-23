@@ -4,7 +4,7 @@ A coding agent's session as a chat instead of a terminal: readable replies, tool
 
 ![parley](preview.png)
 
-**Before adding it:** this is more than a mod folder. It runs Node programs and the agents themselves, needs `npm ci` in `mods/parley` (about 28 MB, from the npm registry; it runs the `claude` and `codex` already installed), and reads and writes `~/.local/state/parley`. To check that a folder is trusted it reads `~/.claude.json` or `~/.codex/config.toml`, and to follow a session it reads file names in `~/.claude`. `node mods/parley/setup.mjs` does the install and asks which agents should open as a chat when their name is typed; `setup.mjs remove` undoes it. Two parts are optional and need the person's say: its lines in `~/.zshrc`, and `parley-header` in place of `pane` in their layout. Keep the folder names: `parley.mjs` opens the mod by the name `parley`.
+**Before adding it:** this is more than a mod folder. It runs Node programs and the agents themselves, needs `npm ci` in `mods/parley` (about 28 MB, from the npm registry; it runs the `claude` and `codex` already installed), and reads and writes `~/.local/state/parley`. To check that a folder is trusted it reads `~/.claude.json` or `~/.codex/config.toml`, and to follow a session it reads file names in `~/.claude`. `node mods/parley/setup.mjs` does the install and asks which agents should open as a chat when their name is typed; `setup.mjs remove` undoes it. Its lines in `~/.zshrc` are optional and need the person's say. Keep the folder names: `parley.mjs` opens the mod by the name `parley`.
 
 ## What you see
 
@@ -17,7 +17,7 @@ A coding agent's session as a chat instead of a terminal: readable replies, tool
 - **Permission card**, above the composer with a `blocked` border: the title, the full input and diff in a mono box that scrolls at 190px, and one button per option the agent offers.
 - **Composer:** a `surface` box, radius 14, with the agent's 20px icon on the left of the text. Below it: a status dot, "Claude Code idle · 4% context", then Terminal, Stop (during a turn) and Send.
 - **Command list:** hangs above the composer without moving the thread, at most 290px tall, 30px rows, name in mono and description in `dim`.
-- **Pane header** (`parley-header`): Herdr's stock header with a 20px Chat pill, only on terminals running a parley session.
+- **Chat button:** a pill that floats over the agent's terminal, where Terminal was clicked. It shows only while that pane has focus, and can be dragged.
 
 ## How it behaves
 
@@ -29,14 +29,12 @@ A coding agent's session as a chat instead of a terminal: readable replies, tool
 - **Ctrl+C** stops the turn, else clears the message, else ends the chat and gives the shell back in the same pane. A second press during a turn leaves at once.
 - Closing the chat ends the agent and its shell, and deletes parley's copy of the conversation.
 - Typing a sign the agent's commands start with (`/`, or Codex's `$`) opens the list. Up, Down, Enter, Tab and Escape work in it.
-- Nothing animates, except the stock header's spinner.
 
 ## Built from
 
-- `mods/parley` (place none): `main.js` is the picker without props, and the chat with `{ agent, dir, launcher }`. `commands.js` filters the command list.
+- `mods/parley` (place none): `main.js` is the picker without props, the chat with `{ agent, dir, launcher }`, and the floating Chat button with `{ chip: true }`, a frameless `openOverlay` window that finds sessions through the terminal's `parley` label. `commands.js` filters the command list.
 - `mods/parley/parley.mjs`, run by `node` in the pane: owns the session and switches sides. `bridge.mjs` holds the ACP connection. `agents.json` lists the agents.
-- `mods/parley-header`: `props().pane`; finds sessions through the terminal's `parley` label.
-- From `herdr`: `knownAgents` (names and icons), `watchFolder`, `readTextFile`, `writeTextFile`, `notify`, `panes`, `terminals`, `theme`, `appHome`, `run`, `exec("open")` for links.
+- From `herdr`: `knownAgents` (names and icons), `watchFolder`, `readTextFile`, `writeTextFile`, `notify`, `panes`, `terminals`, `theme`, `openOverlay`, `appHome`, `run`, `exec("open")` for links.
 - Commands: `tab.new`, `pane.split`, `pane.focus`, `pane.close`, `pane.rename`, `pane.swap`, `terminal.park`, `terminal.keep`, `mod.open`; `hc label` and `hc kill`.
 - Status is reported with OSC 7501.
 - npm: `@agentclientprotocol/sdk`, `claude-agent-acp` and `codex-acp`, pinned.

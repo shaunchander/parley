@@ -4,7 +4,7 @@
 //   node setup.mjs remove     undoes all of it
 // It makes one link in Herdr's mods folder and one marked block in .zshrc, and nothing else.
 import { execFileSync } from "node:child_process";
-import { existsSync, lstatSync, readFileSync, readdirSync, realpathSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs";
+import { existsSync, lstatSync, readFileSync, readdirSync, readlinkSync, realpathSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { delimiter, dirname, join } from "node:path";
 import { createInterface } from "node:readline";
@@ -22,6 +22,16 @@ const real = (path) => { try { return realpathSync(path); } catch { return null;
 const entry = (path) => { try { return lstatSync(path); } catch { return null; } };
 const installed = (name) => (process.env.PATH ?? "").split(delimiter).some((d) => d && existsSync(join(d, name)));
 
+// Parley's Chat button used to be a second mod, `parley-header`, that people named in their layout. Herdr shows an error on every pane while one still does.
+function dropHeader() {
+  const layouts = join(herdr, "layouts"), at = join(mods, "parley-header");
+  for (const f of existsSync(layouts) ? readdirSync(layouts).filter((n) => n.endsWith(".json")) : []) {
+    const text = read(join(layouts, f));
+    if (text.includes('"parley-header"')) { writeFileSync(join(layouts, f), text.replaceAll('"parley-header"', '"pane"')); console.log(`✓ put the usual pane header back in ${f}`); }
+  }
+  if (entry(at)?.isSymbolicLink() && real(dirname(readlinkSync(at))) === real(dirname(root))) { unlinkSync(at); console.log("✓ took parley-header out of Herdr"); }
+}
+
 function closeChats() {
   let open = [];
   try { open = readdirSync(state).filter((n) => { try { process.kill(JSON.parse(readFileSync(join(state, n, "launcher.json"), "utf8")).pid, 0); return true; } catch { return false; } }); } catch {}
@@ -32,16 +42,9 @@ function remove() {
   closeChats();
   const rc = read(zshrc);
   if (BLOCK.test(rc)) { writeFileSync(zshrc, rc.replace(BLOCK, "")); console.log(`✓ took Parley's lines out of ${zshrc}`); }
-  // The one layout edit the README offers.
-  const layouts = join(herdr, "layouts");
-  for (const f of existsSync(layouts) ? readdirSync(layouts).filter((n) => n.endsWith(".json")) : []) {
-    const text = read(join(layouts, f));
-    if (text.includes('"parley-header"')) { writeFileSync(join(layouts, f), text.replaceAll('"parley-header"', '"pane"')); console.log(`✓ put the usual pane header back in ${f}`); }
-  }
-  for (const [name, dir] of [["parley", root], ["parley-header", join(dirname(root), "parley-header")]]) {
-    const at = join(mods, name);
-    if (entry(at)?.isSymbolicLink() && real(at) === real(dir)) { unlinkSync(at); console.log(`✓ took ${name} out of Herdr`); }
-  }
+  dropHeader();
+  const at = join(mods, "parley");
+  if (entry(at)?.isSymbolicLink() && real(at) === real(root)) { unlinkSync(at); console.log("✓ took parley out of Herdr"); }
   if (existsSync(state)) { rmSync(state, { recursive: true }); console.log("✓ deleted Parley's saved files"); }
   console.log(`\nAll done. To finish, delete this folder: ${dirname(dirname(root))}`);
 }
@@ -80,6 +83,7 @@ if (changed("node_modules/.package-lock.json") < Math.max(changed("package-lock.
   try { execFileSync("npm", ["ci", "--no-audit", "--no-fund"], { cwd: root, stdio: "inherit" }); } catch { fail("npm couldn't finish, so nothing else was changed. Try again"); }
 }
 if (real(at) !== real(root)) { if (old) unlinkSync(at); symlinkSync(root, at); }
+dropHeader();
 const quoted = `'${join(root, "parley.zsh").replaceAll("'", "'\\''")}'`;
 const block = picked.length ? `\n# >>> parley >>>\nPARLEY_AGENTS="${picked.join(" ")}"\nsource ${quoted}\n# <<< parley <<<\n` : "";
 const rc = read(zshrc);

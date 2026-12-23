@@ -2,7 +2,7 @@
 // With one it's the chat: it draws <dir>/state.json and drops commands in <dir>/in. See bridge.mjs.
 import { View, div, image, svg } from "gpui-kit";
 import { h_flex, v_flex, Editor, EditorState, ScrollHandle, Textarea, TextareaState, TextView } from "gpui-base";
-import { appHome, checking, closeOverlay, exec, focused, knownAgents, notify, panes, props, readTextFile, run, terminals, theme, watchFolder, writeTextFile } from "herdr";
+import { appHome, checking, closeOverlay, exec, focused, knownAgents, notify, openOverlay, panes, props, readTextFile, run, terminals, theme, watchFolder, writeTextFile } from "herdr";
 import { doing, matches, parts } from "./commands.js";
 import { toChat } from "./switch.js";
 
@@ -220,6 +220,18 @@ export default class Parley extends View {
       .hover((s) => s.opacity(0.85)).on_click((_e, cx) => onClick(cx)).child(label);
   }
 
+  // Terminal's other half, left where Terminal was clicked. It floats, since the terminal's pane isn't Parley's to draw in,
+  // and shows only while the focused pane is a session's terminal. Dragging moves it for good.
+  toTerminal(cx) {
+    openOverlay({ mod: "parley", props: { chip: true }, kind: "window", key: "parley-chat", frame: "none", at: "pointer" });
+    this.put({ do: "swap" }, cx);
+  }
+
+  chip(t) {
+    const back = this.back();
+    return div().when(Boolean(back), (e) => e.child(this.button("to-chat", "Chat", t, (cx) => toChat(back.pane, back.dir, cx))));
+  }
+
   picker(t) {
     const back = this.back();
     return v_flex().id("parley-picker").w_full().p(16).gap(10).bg(t.popover).text_color(t.foreground)
@@ -284,6 +296,7 @@ export default class Parley extends View {
 
   render() {
     const t = theme();
+    if (props()?.chip) return this.chip(t);
     if (!this.dir) return this.picker(t);
     if (!this.input) return div();
     this.arrive();
@@ -305,7 +318,7 @@ export default class Parley extends View {
           .child(div().size(7).flex_none().rounded_full().bg(t[status] ?? t.dim))
           .child(div().flex_1().min_w(0).truncate().text_size(12).text_color(error ? t.blocked : t.dim)
             .child(error ?? `${who.name} ${status}${s?.queued ? ` · ${s.queued} queued` : ""}${use}`))
-          .when(status !== "ended" && Boolean(this.agents[props()?.agent ?? s?.agent]?.resume), (e) => e.child(this.button("to-terminal", "Terminal", t, (cx) => this.put({ do: "swap" }, cx))))
+          .when(status !== "ended" && Boolean(this.agents[props()?.agent ?? s?.agent]?.resume), (e) => e.child(this.button("to-terminal", "Terminal", t, (cx) => this.toTerminal(cx))))
           .when(busy, (e) => e.child(this.button("stop", "Stop", t, (cx) => this.put({ do: "stop" }, cx))))
           .when(status !== "ended", (e) => e.child(this.button("send", "Send", t, (cx) => this.send(cx), true))))));
   }

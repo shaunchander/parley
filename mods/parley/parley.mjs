@@ -1,6 +1,6 @@
 // Runs in a Herdr pane and owns one session, shown one way at a time: as a chat in the pane's place, or as the agent's own TUI.
 //   node parley.mjs <name in agents.json>
-// The chat's Terminal button asks the bridge, which exits with SWAP. The header's Chat button drops {do: "swap", run} in
+// The chat's Terminal button asks the bridge, which exits with SWAP. The Chat button on a terminal drops {do: "swap", run} in
 // <dir>/ask. `run` is the side it was drawn for, so a late one is ignored.
 import { execFile, execFileSync, spawn } from "node:child_process";
 import { existsSync, mkdirSync, openSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, statSync, watch, writeFileSync } from "node:fs";
@@ -220,7 +220,7 @@ if (!HARNESS && !trusted() && !(await askTrust())) {
   label(""); rmSync(dir, { recursive: true, force: true });
   fail(`no chat in a folder you don't trust${spec.tui ? `. For its own terminal version, run: command ${agent}` : ""}`);
 }
-if (HARNESS && spec.tui && !trusted()) { side = tui; say("new folder, so the terminal comes first to ask if you trust it. Then press Chat."); }
+if (HARNESS && spec.tui && !trusted()) { side = tui; say("new folder, so the terminal comes first to ask if you trust it. Then come back with Parley: open a chat, in Herdr's command palette."); }
 while (side) {
   turn++; wanted = null;
   await side();
