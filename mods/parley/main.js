@@ -103,7 +103,7 @@ export default class Parley extends View {
 
   readCommands(cx) {
     cx.spawn(async (cx) => {
-      try { this.commands = JSON.parse(await readTextFile(`${this.dir}/commands.json`)); cx.notify(); } catch {} // none yet
+      try { this.commands = JSON.parse(await readTextFile(`${this.dir}/commands.json`)) ?? []; cx.notify(); } catch {} // null until the agent sends some
     });
   }
 

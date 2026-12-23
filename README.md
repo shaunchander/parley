@@ -1,4 +1,4 @@
-![parley](preview.png)
+[![Typing claude in Herdr opens a chat, Claude answers with colorful code, and a button switches to the terminal and back](assets/demo.webp)](assets/demo.mp4)
 
 <h1 align="center">💬 parley</h1>
 <p align="center">Chat with your coding agents in Herdr.<br/>Same agent, same session, just easier to read.</p>
