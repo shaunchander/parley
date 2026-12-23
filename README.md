@@ -3,54 +3,60 @@
 <h1 align="center">💬 parley</h1>
 <p align="center">Chat with your coding agents in Herdr.<br/>Same agent, same session, just easier to read.</p>
 
-Coding agents are great, but reading long replies in a terminal isn't. parley gives Claude Code and Codex a proper chat window inside [Herdr](https://herdr.dev). Want the terminal back? Click a button and pick up right where you left off.
+Coding agents are great, but reading long replies in a terminal isn't. parley gives Claude Code, Codex, OpenCode, and Antigravity a proper chat window inside [Herdr](https://herdr.dev). Want the terminal back? Click a button and pick up right where you left off.
 
-- ✅ just type `claude` or `codex` like you always do
+- ✅ just type `claude`, `codex`, `opencode`, or `agy` like you always do
+- ✅ pick which agents use it, and leave the rest alone
 - ✅ easy-to-read replies, with tables, code blocks, and checklists
 - ✅ switch between chat and terminal without losing your place
 - ✅ type `/` (or `$` in Codex) to browse commands and skills
 - ✅ get a nudge when your agent finishes or needs you
-- ✅ can be set up to work with other agents too
+- ✅ one command to add, one command to remove
 
 ## Getting started
 
-You'll need a Mac with the [Herdr](https://herdr.dev) app and [Node](https://nodejs.org) 22 or newer. You should also be signed in to Claude Code or Codex already.
+You'll need a Mac with the [Herdr](https://herdr.dev) app and [Node](https://nodejs.org) 22 or newer. You should also be signed in to your agent already.
 
-First, grab parley and add it to Herdr (the install is about 800 MB, since it includes the agents):
 ```bash
 git clone https://github.com/shaunchander/parley.git ~/parley
-cd ~/parley/mods/parley && npm ci
-ln -s ~/parley/mods/parley ~/.config/herdr-app/mods/parley
-ln -s ~/parley/mods/parley-header ~/.config/herdr-app/mods/parley-header
+~/parley/setup
 ```
 
-Now open Herdr's command palette, pick **Parley: new agent chat**, and choose your agent.
+It asks which agents you want to open as a chat, then sets everything up (the install is about 800 MB, since it includes the agents). Open a new pane in Herdr and type `claude`, or whichever you picked.
 
 🎉 You're now chatting with your agent!
 
-### Make it feel at home
+### What does it change?
 
-These two are optional, but they're the best part.
+Two small things: a link in Herdr's `mods` folder, and a few marked lines at the end of your `~/.zshrc`. Your agents and their settings aren't touched.
 
-**Open a chat by typing `claude` or `codex`.** Add this line to the end of your `~/.zshrc`, then open a new pane:
-```bash
-source ~/parley/mods/parley/parley.zsh
-```
-
-**Get a Chat button on your panes**, so you can come back from the terminal. In your Herdr layout (they live in `~/.config/herdr-app/layouts`), change the pane header from `"pane"` to `"parley-header"`:
-```json
-"header": { "content": { "mod": "parley-header" } }
-```
-
-Using one of Herdr's built-in layouts? Make your own copy of it first, then edit that.
+Changed your mind? Run `~/parley/setup` again to pick different agents, or [take it all out](#-uninstalling) with one command.
 
 ## 📘 Documentation
 
 ### Switching between chat and terminal
 
-Click **Terminal** in the chat to go to the agent's normal terminal view. Click **Chat** at the top of the pane to come back. It's the same conversation either way.
+Click **Terminal** in the chat to go to the agent's normal terminal view. To come back, open Herdr's command palette and pick **Parley: open a chat**, then **Back to chat**. It's the same conversation either way.
 
 Wait for your agent to finish its turn before switching. The output of commands like `/context` doesn't come along, but your messages and replies do.
+
+If you start a brand new conversation in the terminal view, only Claude Code and Codex can bring it back to the chat.
+
+**Want a Chat button on your panes instead?** Add the second mod:
+```bash
+ln -s ~/parley/mods/parley-header ~/.config/herdr-app/mods/parley-header
+```
+Then, in your Herdr layout (they live in `~/.config/herdr-app/layouts`), change the pane header from `"pane"` to `"parley-header"`:
+```json
+"header": { "content": { "mod": "parley-header" } }
+```
+Using one of Herdr's built-in layouts? Make your own copy of it first, then edit that.
+
+### Leaving a chat
+
+Press `Ctrl+C`, just like in the terminal. It stops your agent if it's working, clears your message if you've typed one, and otherwise takes you back to where you started. Agent stuck? Press it twice.
+
+You'll also get the command to pick that conversation up again later.
 
 ### Using commands
 
@@ -64,7 +70,7 @@ Type `/` at the start of a message to see what your agent can do. In Codex, type
 
 ### Opening a new project
 
-The first time you use a folder, parley opens the agent's normal terminal view so it can ask if you trust the folder. Say yes, then click **Chat**.
+The first time you use a folder, you'll be asked if you trust it. Claude Code and Codex ask in their normal terminal view, so say yes there and then come back to the chat. For other agents, parley asks you itself.
 
 This matters because a project can come with settings that run code on your computer. Only say yes to projects you trust!
 
@@ -81,16 +87,14 @@ You'll also get the plain version if you add anything after the name, like `clau
 
 parley can talk to agents that support the [Agent Client Protocol](https://agentclientprotocol.com). Add a line to `mods/parley/agents.json` with the command that starts yours:
 ```json
-"my-agent": { "acp": ["my-agent", "--acp"] }
+"my-agent": { "acp": ["my-agent", "--acp"], "tui": ["my-agent"] }
 ```
 
-It'll show up in **Parley: new agent chat**. Only Claude Code and Codex have been tested so far, so your mileage may vary! [CONTRIBUTING.md](CONTRIBUTING.md) covers the other options.
-
-**parley doesn't know how to ask other agents if you trust a folder**, so check that yours does.
+Then run `~/parley/setup` again. Only Claude Code, Codex, OpenCode, and Antigravity have been tested so far, so your mileage may vary! [CONTRIBUTING.md](CONTRIBUTING.md) covers the other options.
 
 ## 🔒 Good to know
 
-- **Your agent may approve things for you.** Unless you've changed its settings, Codex reviews most of its own requests in parley, and Claude Code may start in auto mode.
+- **Your agent may approve things for you.** Unless you've changed its settings, Codex reviews most of its own requests in parley, Claude Code may start in auto mode, and OpenCode allows most things by default.
 - **Permission prompts are a helping hand, not a lock.** An agent that can already run commands on your computer could get around them. Every answer is noted in the chat, but an agent like that could hide the note too.
 - **parley only keeps a chat while it's open.** Close it and parley's copy is deleted (after a crash, that happens the next time you open one). Your agent keeps its own history, same as always.
 - **parley uses the account you're already signed in with.** It never sees your password, and your messages only go where your agent sends them. Check that your plan allows using it with other apps.
@@ -99,7 +103,7 @@ It'll show up in **Parley: new agent chat**. Only Claude Code and Codex have bee
 
 - **`claude` still opens the terminal version.** Open a new pane first. If you have your own `claude` alias, parley leaves it alone, so remove the alias to use parley.
 - **"Cannot find package" when a chat opens.** Run `npm ci` in `~/parley/mods/parley`.
-- **There's no Chat button.** Check that the layout you edited is the one Herdr is using. The button only shows up in panes that parley started.
+- **There's no Chat button.** It's an [optional extra](#switching-between-chat-and-terminal). If you added it, check that the layout you edited is the one Herdr is using. The button only shows up in panes that parley started.
 
 ## ⬆️ Updating
 
@@ -111,13 +115,13 @@ Then restart Herdr.
 
 ## 👋 Uninstalling
 
-1. Change `"parley-header"` back to `"pane"` in your Herdr layout.
-2. Remove the parley line from your `~/.zshrc`.
-3. Delete the links and the folders:
+Close your open chats, then:
 ```bash
-rm ~/.config/herdr-app/mods/parley ~/.config/herdr-app/mods/parley-header
-rm -rf ~/parley ~/.local/state/parley
+~/parley/setup remove
+rm -rf ~/parley
 ```
+
+That undoes everything parley added. Your agents keep all their own conversations.
 
 ## 📄 License
 

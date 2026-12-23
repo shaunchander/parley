@@ -139,6 +139,7 @@ function command(c) {
     if (sessionId && !running && !queue.length) return end(null, 10);
     state.notice = sessionId ? "Wait for the turn to finish, or stop it" : "Still starting"; changed();
   }
+  if (c.do === "quit") return end(null, 11); // whatever the agent is doing: this is the way out when it hangs
   if (c.do === "stop" && running) {
     for (const text of queue.splice(0)) add({ kind: "note", text: `Not sent: ${text}` });
     ctx.notify(acp.methods.agent.session.cancel, { sessionId });

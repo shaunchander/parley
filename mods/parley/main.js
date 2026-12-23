@@ -2,8 +2,9 @@
 // With one it's the chat: it draws <dir>/state.json and drops commands in <dir>/in. See bridge.mjs.
 import { View, div, image, svg } from "gpui-kit";
 import { h_flex, v_flex, ScrollHandle, Textarea, TextareaState, TextView } from "gpui-base";
-import { appHome, checking, closeOverlay, exec, knownAgents, notify, panes, props, readTextFile, run, theme, watchFolder, writeTextFile } from "herdr";
+import { appHome, checking, closeOverlay, exec, knownAgents, notify, panes, props, readTextFile, run, terminals, theme, watchFolder, writeTextFile } from "herdr";
 import { matches } from "./commands.js";
+import { toChat } from "./switch.js";
 
 const ROOT = () => `${appHome()}/mods/parley`;
 const WIDTH = 860;
@@ -34,6 +35,7 @@ export default class Parley extends View {
     this.commands = []; this.at = 0; this.hidden = false; this.list = ScrollHandle.new();
     // The text box binds these keys itself, so while the list is open they need bindings of our own, added later to win.
     cx.bind_keys(LIST_KEYS.map((k) => ({ keystroke: k, action: `parley_${k}`, context: "ParleyList > Input" })));
+    cx.bind_keys(["Parley", "ParleyList"].map((context) => ({ keystroke: "ctrl-c", action: "parley_leave", context })));
     this.input.on("submit", (e, cx) => {
       if (e?.shift) return;
       const typed = [...now.matchAll(/\n/g)].some(({ index: i }) => now.slice(0, i) + now.slice(i + 1) === before);
@@ -81,8 +83,9 @@ export default class Parley extends View {
   }
 
   // From Herdr's own table of agents, else what the agent calls itself.
+  find(id) { return this.known.find((a) => a.key === id || a.run?.[0] === id); }
   who(id = props()?.agent ?? this.state?.agent) {
-    const known = this.known.find((a) => a.key === id);
+    const known = this.find(id);
     return { name: known?.name ?? this.state?.name ?? id ?? "", icon: known?.icon, tint: known?.tint };
   }
 
@@ -143,16 +146,33 @@ export default class Parley extends View {
     this.put({ do: "send", text }, cx);
   }
 
+  // Ctrl+C, as in the agent's own terminal: stops the turn, or clears the message, or leaves. A second one leaves whatever the agent is doing.
+  leave(cx) {
+    if (this.status === "ended") return;
+    const busy = this.status === "working" || this.status === "blocked";
+    if (busy && !this.stopping) { this.stopping = true; this.put({ do: "stop" }, cx); return; }
+    if (!busy && this.input.value()) { this.input.set_value(""); cx.notify(); return; }
+    this.put({ do: "quit" }, cx);
+  }
+
   start(agent) {
     // Herdr runs this in the person's own shell, in a new tab of the space they're in.
     run("tab.new", { name: this.who(agent).name, argv: ["node", `${ROOT()}/parley.mjs`, agent] });
-    const overlay = props()?.overlay;
-    if (overlay) closeOverlay(overlay);
+    this.close();
+  }
+
+  close() { const overlay = props()?.overlay; if (overlay) closeOverlay(overlay); }
+
+  // The focused pane, when it's a Parley session showing its terminal.
+  back() {
+    const pane = panes().find((p) => p.focused && p.terminal), dir = pane && terminals().find((x) => x.address === pane.terminal)?.labels?.parley;
+    return dir ? { pane, dir } : null;
   }
 
   // Herdr only watches terminals, and this chat's has no pane, so it says itself when it needs the person.
   async tell(was) {
     const now = this.status;
+    if (now === "idle") this.stopping = false;
     if (was === now || !(now === "blocked" || (was === "working" && now === "idle"))) return;
     const { view } = JSON.parse(await readTextFile(`${props().launcher}/launcher.json`));
     if (!view || panes().find((p) => p.pane === view)?.focused) return;
@@ -166,9 +186,11 @@ export default class Parley extends View {
   }
 
   picker(t) {
+    const back = this.back();
     return v_flex().id("parley-picker").w_full().p(16).gap(10).bg(t.popover).text_color(t.foreground)
+      .when(Boolean(back), (e) => e.child(h_flex().child(this.button("back-to-chat", "Back to chat", t, (cx) => { toChat(back.pane, back.dir, cx); this.close(); }, true))))
       .child(div().text_size(14).font_semibold().child("New agent chat"))
-      .child(h_flex().gap(8).children(Object.keys(this.agents).map((id) => this.button(`start-${id}`, this.who(id).name, t, () => this.start(id)))))
+      .child(h_flex().flex_wrap().gap(8).children(Object.keys(this.agents).filter((id) => this.find(id)?.installed !== false).map((id) => this.button(`start-${id}`, this.who(id).name, t, () => this.start(id)))))
       .child(div().text_size(12).text_color(this.error ? t.blocked : t.dim).child(this.error ?? "Opens a tab in this space"));
   }
 
@@ -227,7 +249,7 @@ export default class Parley extends View {
       .children(s?.permission && status !== "ended" ? [this.permission(s.permission, t)] : [])
       // Nothing tall, so the list hangs above the box without moving the thread.
       .child(div().relative().w_full().max_w(WIDTH).h(0).flex_none().when(found.length > 0, (e) => e.child(this.popover(found, t))))
-      .child(LIST_KEYS.reduce((e, k) => e.on_action(`parley_${k}`, (_e, cx) => this.key(k, cx)), v_flex().key_context(found.length ? "ParleyList" : "Parley"))
+      .child(LIST_KEYS.reduce((e, k) => e.on_action(`parley_${k}`, (_e, cx) => this.key(k, cx)), v_flex().key_context(found.length ? "ParleyList" : "Parley").on_action("parley_leave", (_e, cx) => this.leave(cx)))
         .w_full().max_w(WIDTH).flex_none().rounded(14).border_1().border_color(t.border).bg(t.surface)
         .child(h_flex().items_start().px(14).pt(12).pb(6).gap(10).child(this.icon(who, 20, t)).child(div().flex_1().min_w(0).child(Textarea.new(this.input).accessibility_label("Message").w_full().text_size(14).text_color(t.foreground))))
         .child(h_flex().h(42).px(12).gap(8).items_center()
