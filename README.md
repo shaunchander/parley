@@ -27,6 +27,24 @@ It asks which agents you want to open as a chat, then sets everything up (the in
 
 🎉 You're now chatting with your agent!
 
+### Or let your agent do it
+
+Paste this into Claude Code, Codex, or whichever agent you use:
+
+```text
+Install parley for me. It's a mod for the Herdr app on Mac that shows coding agents as a chat: https://github.com/shaunchander/parley
+
+1. Check that I'm on a Mac, that `node --version` is 22 or newer, and that ~/.config/herdr-app exists. If something is missing, tell me what to install and stop.
+2. Check which of these commands I have: claude, codex, opencode, agy. Ask me which ones should open as a chat, and wait for my answer.
+3. Tell me what setup will change: it links parley into ~/.config/herdr-app/mods, adds a marked block to the end of ~/.zshrc, and downloads about 800 MB into ~/parley. Ask if that's OK before going on.
+4. Run `git clone https://github.com/shaunchander/parley.git ~/parley`. If ~/parley already exists, don't delete or overwrite it. Ask me what to do.
+5. Run `~/parley/setup` followed by the names I picked, for example `~/parley/setup claude codex`. It can take a few minutes, so give it time.
+6. Check that ~/.config/herdr-app/mods/parley links to ~/parley/mods/parley, and that ~/.zshrc has the "# >>> parley >>>" block.
+7. Tell me to open a new pane in Herdr, go to a project folder, and type the agent's name. Also tell me that `~/parley/setup remove` undoes it.
+
+Don't use sudo, and don't edit my Herdr layout or any agent's settings. If a step fails, show me the error instead of working around it.
+```
+
 ### What does it change?
 
 Two small things. Your agents and their settings aren't touched.
