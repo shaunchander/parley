@@ -1,0 +1,4 @@
+{
+  "claude": { "acp": ["claude-agent-acp"], "app": "claude-code", "tui": ["claude"], "resume": ["claude", "--resume", "{id}"] },
+  "codex": { "acp": ["codex-acp"], "app": "codex", "tui": ["codex", "--no-daemon"], "resume": ["codex", "--no-daemon", "resume", "{id}"] }
+}

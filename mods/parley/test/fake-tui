@@ -1,0 +1,8 @@
+#!/bin/sh
+# Stands in for an agent's TUI: says how it was started, then waits.
+echo "tui $*" >> "$FAKE/log"
+if [ -n "$TUI_SESSION" ]; then
+  mkdir -p "$HOME/.claude/sessions" "$HOME/.claude/projects/p"
+  echo "{\"sessionId\":\"$TUI_SESSION\"}" > "$HOME/.claude/sessions/$$.json"; : > "$HOME/.claude/projects/p/$TUI_SESSION.jsonl"
+fi
+exec sleep 60

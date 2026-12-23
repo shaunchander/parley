@@ -1,0 +1,6 @@
+parley
+Copyright 2026 Shaun Chander
+
+mods/parley-header is a modified copy of the pane header mod that ships with
+Herdr (https://herdr.dev), used under the Apache License 2.0. The change adds
+the Chat button.

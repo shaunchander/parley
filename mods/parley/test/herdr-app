@@ -1,0 +1,18 @@
+#!/usr/bin/env node
+// Stands in for `herdr-app`: one terminal, t1, and the chat's pane. State is in $FAKE/herdr.json.
+import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
+const file = `${process.env.FAKE}/herdr.json`, s = JSON.parse(readFileSync(file, "utf8")), [verb, command, json] = process.argv.slice(2), a = JSON.parse(json ?? "{}");
+const out = (o, code = 0) => { writeFileSync(file, JSON.stringify(s)); console.log(JSON.stringify(o)); process.exit(code); };
+if (command !== "pane.swap") appendFileSync(`${process.env.FAKE}/log`, `${command ?? verb}\n`);
+if (s.back && Date.now() > s.back) { s.terminal = `term${++s.n}`; s.back = 0; }
+if (s.fail?.[command] > 0) { s.fail[command]--; out({ error: "layout is unavailable" }, 1); }
+if (verb === "ls") out({ spaces: [{ tabs: [{ terminals: s.terminal ? [{ terminal: "t1", pane: s.terminal }] : [] }] }] });
+if (a.pane && a.pane !== s.terminal && a.pane !== s.chat) out({ error: `no pane "${a.pane}"` }, 1);
+if (command === "pane.split") { s.chat = `chat${++s.n}`; s.props = a.props; out({ pane: s.chat }); }
+if (command === "terminal.park") s.terminal = null;
+if (command === "terminal.keep" && s.late) { s.back = Date.now() + s.late; out({ ok: true, pending: true }); }
+if (command === "pane.close" && !s.terminal) appendFileSync(`${process.env.FAKE}/log`, "LOST THE TAB\n");
+if (command === "terminal.keep") s.terminal = `term${++s.n}`;
+if (command === "pane.close") s.chat = null;
+if (command === "pane.swap") out({ error: "pane.swap target is the pane itself" }, 1);
+out({ ok: true });

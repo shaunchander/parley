@@ -1,0 +1,241 @@
+// Parley: any ACP agent as a chat. With no `dir` prop it's the picker, which runs parley.mjs in a new tab.
+// With one it's the chat: it draws <dir>/state.json and drops commands in <dir>/in. See bridge.mjs.
+import { View, div, image, svg } from "gpui-kit";
+import { h_flex, v_flex, ScrollHandle, Textarea, TextareaState, TextView } from "gpui-base";
+import { appHome, checking, closeOverlay, exec, knownAgents, notify, panes, props, readTextFile, run, theme, watchFolder, writeTextFile } from "herdr";
+import { matches } from "./commands.js";
+
+const ROOT = () => `${appHome()}/mods/parley`;
+const WIDTH = 860;
+const MONO = "JetBrains Mono";
+// A new request ignores presses this long, so a second click on the last one can't answer it.
+const GUARD_MS = 600;
+const LIST_KEYS = ["up", "down", "tab", "enter", "escape"];
+const STATUS = { pending: "dim", in_progress: "working", completed: "done", failed: "blocked" };
+
+export default class Parley extends View {
+  init(_props, cx) {
+    const p = props() ?? {};
+    this.dir = p.dir ?? null; this.agents = {}; this.known = [];
+    this.error = null; this.state = null; this.open = new Set(); this.sent = 0;
+    if (checking()) return;
+    cx.spawn(async (cx) => {
+      this.agents = JSON.parse(await readTextFile(`${ROOT()}/agents.json`)); cx.notify();
+      this.known = await knownAgents().catch(() => []); cx.notify();
+      this.title();
+    });
+    if (!this.dir) return;
+    this.scroll = ScrollHandle.new();
+    this.input = TextareaState.new({ placeholder: "Message", rows: 1 });
+    this.input.set_auto_grow(1, 10);
+    // Enter types its newline before it submits, wherever the cursor is, so send what was there before it.
+    let before = "", now = "";
+    this.input.on("change", (_e, cx) => { before = now; now = this.input.value(); this.at = 0; this.hidden = false; cx.notify(); });
+    this.commands = []; this.at = 0; this.hidden = false; this.list = ScrollHandle.new();
+    // The text box binds these keys itself, so while the list is open they need bindings of our own, added later to win.
+    cx.bind_keys(LIST_KEYS.map((k) => ({ keystroke: k, action: `parley_${k}`, context: "ParleyList > Input" })));
+    this.input.on("submit", (e, cx) => {
+      if (e?.shift) return;
+      const typed = [...now.matchAll(/\n/g)].some(({ index: i }) => now.slice(0, i) + now.slice(i + 1) === before);
+      this.send(cx, typed ? before : now);
+    });
+    cx.timer.after(0, () => this.input.focus());
+    this.read(cx); this.readCommands(cx);
+    cx.spawn(async (cx) => {
+      for (;;) {
+        const paths = await watchFolder(this.dir).catch(() => null);
+        if (!paths) { this.error = "Can't watch the session folder"; cx.notify(); return; }
+        if (paths.some((x) => x.endsWith("/commands.json"))) this.readCommands(cx);
+        if (paths.some((x) => !x.startsWith(`${this.dir}/in`))) this.read(cx);
+      }
+    });
+    // A wake can be missed.
+    cx.timer.every(5000, (cx) => this.read(cx));
+  }
+
+  // One read at a time, and one more after it if something changed meanwhile.
+  read(cx) {
+    if (this.reading) { this.again = true; return; }
+    this.reading = true;
+    cx.spawn(async (cx) => {
+      do {
+        this.again = false;
+        const text = await readTextFile(`${this.dir}/state.json`).catch(() => null);
+        if (!text) continue;
+        const end = this.atEnd();
+        const ask = this.state?.permission?.id, was = this.status;
+        try { this.state = JSON.parse(text); } catch { continue; }
+        if (this.state.permission?.id !== ask) this.askedAt = Date.now();
+        cx.notify();
+        if (props()?.launcher) { this.title(); this.tell(was).catch(() => null); }
+        if (end) cx.timer.after(40, () => this.scroll.scroll_to_item(this.state.rows.length));
+      } while (this.again);
+      this.reading = false;
+    });
+  }
+
+  readCommands(cx) {
+    cx.spawn(async (cx) => {
+      try { this.commands = JSON.parse(await readTextFile(`${this.dir}/commands.json`)); cx.notify(); } catch {} // none yet
+    });
+  }
+
+  // From Herdr's own table of agents, else what the agent calls itself.
+  who(id = props()?.agent ?? this.state?.agent) {
+    const known = this.known.find((a) => a.key === id);
+    return { name: known?.name ?? this.state?.name ?? id ?? "", icon: known?.icon, tint: known?.tint };
+  }
+
+  // Names this pane after its agent, once both are known.
+  async title() {
+    if (this.titled || !this.known.length || !props()?.launcher) return;
+    const { view } = JSON.parse(await readTextFile(`${props().launcher}/launcher.json`).catch(() => null) ?? "{}");
+    if (!view || this.titled) return;
+    this.titled = true;
+    run("pane.rename", { pane: view, name: this.who().name });
+  }
+
+  icon(who, size, t) {
+    if (!who.icon) return div().size(size).flex_none().rounded_full().bg(t.hover).flex().items_center().justify_center().text_size(size * 0.6).child(who.name.slice(0, 1).toUpperCase());
+    return who.tint ? svg(who.icon).size(size).flex_none().text_color(t.foreground) : image(who.icon).w(size).h(size).flex_none();
+  }
+
+  found() { return this.hidden ? [] : matches(this.commands, this.input.value()); }
+
+  pick(command, cx) {
+    this.input.set_value(this.input.value().replace(/\S+$/, () => `${command.text} `));
+    this.hidden = true; this.input.focus(); cx.notify();
+  }
+
+  key(k, cx) {
+    const found = this.found(), command = found[this.at];
+    if (!command) return;
+    if (k === "escape") this.hidden = true;
+    else if (k === "up" || k === "down") {
+      this.at = (this.at + (k === "down" ? 1 : -1) + found.length) % found.length;
+      this.list.scroll_to_item(this.at);
+    // Enter on a command already typed in full sends it.
+    } else if (k === "enter" && this.input.value().endsWith(command.text)) return this.send(cx);
+    else return this.pick(command, cx);
+    cx.notify();
+  }
+
+  atEnd() {
+    const s = this.scroll;
+    return s.offset().y + s.viewport_size().height >= s.content_size().height - 40;
+  }
+
+  get status() { return this.state?.status ?? "starting"; }
+
+  put(command, cx) {
+    const name = `${Date.now()}-${String(this.sent++).padStart(4, "0")}`;
+    cx.spawn(async (cx) => {
+      try { await writeTextFile(`${this.dir}/in/${name}.json`, JSON.stringify(command), null); this.error = null; }
+      catch (e) { this.error = `Not sent: ${e?.message ?? e}`; if (command.do === "send") this.input.set_value(command.text); }
+      cx.notify();
+    });
+  }
+
+  send(cx, typed = this.input.value()) {
+    const text = typed.trim();
+    if (!text || this.status === "ended") return;
+    this.input.set_value("");
+    this.put({ do: "send", text }, cx);
+  }
+
+  start(agent) {
+    // Herdr runs this in the person's own shell, in a new tab of the space they're in.
+    run("tab.new", { name: this.who(agent).name, argv: ["node", `${ROOT()}/parley.mjs`, agent] });
+    const overlay = props()?.overlay;
+    if (overlay) closeOverlay(overlay);
+  }
+
+  // Herdr only watches terminals, and this chat's has no pane, so it says itself when it needs the person.
+  async tell(was) {
+    const now = this.status;
+    if (was === now || !(now === "blocked" || (was === "working" && now === "idle"))) return;
+    const { view } = JSON.parse(await readTextFile(`${props().launcher}/launcher.json`));
+    if (!view || panes().find((p) => p.pane === view)?.focused) return;
+    notify({ title: `${this.who().name} ${now === "blocked" ? "needs you" : "finished"}`, body: this.state.cwd.split("/").at(-1), action: { name: "pane.focus", args: { pane: view } } });
+  }
+
+  button(id, label, t, onClick, solid = false) {
+    return h_flex().id(id).role("button").accessibility_label(label).h(28).px(12).flex_none().items_center().rounded(14).cursor_pointer().text_size(12.5)
+      .border_1().border_color(t.border).bg(solid ? t.solid : t.surface).text_color(solid ? t.solid_foreground : t.foreground)
+      .hover((s) => s.opacity(0.85)).on_click((_e, cx) => onClick(cx)).child(label);
+  }
+
+  picker(t) {
+    return v_flex().id("parley-picker").w_full().p(16).gap(10).bg(t.popover).text_color(t.foreground)
+      .child(div().text_size(14).font_semibold().child("New agent chat"))
+      .child(h_flex().gap(8).children(Object.keys(this.agents).map((id) => this.button(`start-${id}`, this.who(id).name, t, () => this.start(id)))))
+      .child(div().text_size(12).text_color(this.error ? t.blocked : t.dim).child(this.error ?? "Opens a tab in this space"));
+  }
+
+  // The agent's words. Images are turned to plain links, so nothing is fetched just by being shown.
+  markdown(row, t) {
+    return TextView.markdown(`md-${row.id}`, row.text.replace(/!+(?=\[)/g, "")).raw_html(false).selectable(true)
+      .on_link_click((url) => { if (/^https?:\/\//i.test(url)) exec("open", [url]); });
+  }
+
+  row(row, t) {
+    const box = div().id(row.id).w_full().flex_none();
+    if (row.kind === "user") return h_flex().id(row.id).w_full().flex_none().justify_end()
+      .child(div().max_w(600).min_w(0).px(14).py(9).rounded(14).bg(t.solid).text_color(t.solid_foreground).child(row.text));
+    if (row.kind === "text" || row.kind === "plan") return box.line_height("22px").child(this.markdown(row, t));
+    if (row.kind === "note") return box.text_size(12.5).text_color(t.dim).child(row.text);
+    const open = this.open.has(row.id), body = row.kind === "tool" ? row.out : row.text;
+    const flip = (cx) => { open ? this.open.delete(row.id) : this.open.add(row.id); cx.notify(); };
+    return v_flex().id(row.id).w_full().flex_none().rounded(10).border_1().border_color(t.border).bg(t.background)
+      .child(h_flex().id(`${row.id}-head`).role("button").accessibility_label(`${open ? "Hide" : "Show"} ${row.kind === "tool" ? row.title : "thinking"}`).h(30).px(10).gap(8).items_center().cursor_pointer().on_click((_e, cx) => flip(cx))
+        .child(div().size(7).flex_none().rounded_full().bg(row.kind === "tool" ? t[STATUS[row.status]] ?? t.dim : t.dim))
+        .child(div().flex_1().min_w(0).truncate().text_size(12.5).font_family(row.kind === "tool" ? MONO : "Geist").text_color(t.muted).child(row.kind === "tool" ? row.title : "Thinking"))
+        .child(div().text_size(11).text_color(t.dim).child(!body ? "" : open ? "Hide" : "Show")))
+      .when(open && Boolean(body), (e) => e.child(div().px(10).pb(10).text_size(12).font_family(MONO).text_color(t.muted).child(body)));
+  }
+
+  permission(ask, t) {
+    return v_flex().id("permission").w_full().max_w(WIDTH).flex_none().p(14).gap(10).rounded(14).border_1().border_color(t.blocked).bg(t.surface)
+      .child(div().id("permission-title").max_h(66).overflow_y_scroll().font_medium().child(ask.title))
+      .when(ask.body.length > 600 || ask.body.split("\n").length > 8, (e) => e.child(div().text_size(12).text_color(t.blocked).child("Long request: scroll to read all of it before you answer.")))
+      .child(div().id("permission-body").max_h(190).overflow_y_scroll().p(10).rounded(8).bg(t.canvas).font_family(MONO).text_size(12).child(ask.body))
+      .child(h_flex().flex_wrap().gap(8).children(ask.options.map((o) =>
+        this.button(`answer-${ask.id}-${o.id}`, o.name, t, (cx) => { if (Date.now() - this.askedAt > GUARD_MS) this.put({ do: "answer", id: ask.id, option: o.id }, cx); }, o.kind === "allow_once"))));
+  }
+
+  popover(found, t) {
+    return v_flex().id("commands").absolute().bottom(8).left(0).w_full().max_h(290).overflow_y_scroll().track_scroll(this.list).p(5).rounded(12)
+      .border_1().border_color(t.border).bg(t.popover).shadow_lg()
+      .children(found.map((c, i) => h_flex().id(`command-${c.text}`).role("button").accessibility_label(c.text).w_full().h(30).flex_none().px(9).gap(10).items_center().rounded(8).cursor_pointer()
+        .when(i === this.at, (e) => e.bg(t.hover)).hover((s) => s.bg(t.hover)).on_click((_e, cx) => this.pick(c, cx))
+        .child(div().flex_none().max_w(320).truncate().font_family(MONO).text_size(12.5).child(c.hint ? `${c.text} ${c.hint}` : c.text))
+        .child(div().flex_1().min_w(0).truncate().text_size(12).text_color(t.dim).child(c.about.replace(/\s+/g, " ")))));
+  }
+
+  render() {
+    const t = theme();
+    if (!this.dir) return this.picker(t);
+    if (!this.input) return div();
+    const s = this.state, status = this.status, busy = status === "working" || status === "blocked";
+    const use = s?.usage?.size ? ` · ${Math.round((s.usage.used / s.usage.size) * 100)}% context` : "";
+    const error = this.error ?? s?.error ?? s?.notice, who = this.who(), found = status === "ended" ? [] : this.found();
+    return v_flex().id("parley").size_full().min_h(0).bg(t.canvas).text_color(t.foreground).text_size(14)
+      // The last child is an empty foot, so there's always an item to scroll to.
+      .child(v_flex().id("thread").flex_1().min_h(0).overflow_y_scroll().track_scroll(this.scroll).px(24).py(18).gap(12).items_center()
+        .children((s?.rows ?? []).map((r) => this.row(r, t).max_w(WIDTH))).child(div().id("foot").h(1).flex_none()))
+      .child(v_flex().w_full().flex_none().items_center().px(24).pb(14).gap(10)
+      .children(s?.permission && status !== "ended" ? [this.permission(s.permission, t)] : [])
+      // Nothing tall, so the list hangs above the box without moving the thread.
+      .child(div().relative().w_full().max_w(WIDTH).h(0).flex_none().when(found.length > 0, (e) => e.child(this.popover(found, t))))
+      .child(LIST_KEYS.reduce((e, k) => e.on_action(`parley_${k}`, (_e, cx) => this.key(k, cx)), v_flex().key_context(found.length ? "ParleyList" : "Parley"))
+        .w_full().max_w(WIDTH).flex_none().rounded(14).border_1().border_color(t.border).bg(t.surface)
+        .child(h_flex().items_start().px(14).pt(12).pb(6).gap(10).child(this.icon(who, 20, t)).child(div().flex_1().min_w(0).child(Textarea.new(this.input).accessibility_label("Message").w_full().text_size(14).text_color(t.foreground))))
+        .child(h_flex().h(42).px(12).gap(8).items_center()
+          .child(div().size(7).flex_none().rounded_full().bg(t[status] ?? t.dim))
+          .child(div().flex_1().min_w(0).truncate().text_size(12).text_color(error ? t.blocked : t.dim)
+            .child(error ?? `${who.name} ${status}${s?.queued ? ` · ${s.queued} queued` : ""}${use}`))
+          .when(status !== "ended" && Boolean(this.agents[props()?.agent ?? s?.agent]?.resume), (e) => e.child(this.button("to-terminal", "Terminal", t, (cx) => this.put({ do: "swap" }, cx))))
+          .when(busy, (e) => e.child(this.button("stop", "Stop", t, (cx) => this.put({ do: "stop" }, cx))))
+          .when(status !== "ended", (e) => e.child(this.button("send", "Send", t, (cx) => this.send(cx), true))))));
+  }
+}

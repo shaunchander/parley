@@ -1,0 +1,6 @@
+node_modules
+sessions
+.DS_Store
+# Written by Herdr beside every mod
+gpui-kit.d.ts
+jsconfig.json
