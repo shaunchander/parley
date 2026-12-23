@@ -76,9 +76,17 @@ test("someone else's parley folder is left alone", () => {
 test("the header mod Parley used to have is taken out, by setup and by remove", () => {
   for (const args of [["claude"], ["remove"]]) {
     const h = home(), layout = h.p(".config/herdr-app/layouts/mine.json"), old = h.p(".config/herdr-app/mods/parley-header");
-    writeFileSync(layout, '{ "mod": "parley-header" }\n'); symlinkSync(join(dirname(root), "parley-header"), old);
+    writeFileSync(layout, '{ "mod": "parley-header" }\n'); symlinkSync("../../gone/parley-header", old);
     assert.equal(h.run(args).status, 0);
     assert.equal(readFileSync(layout, "utf8"), '{ "mod": "pane" }\n');
     assert(!readdirSync(dirname(old)).includes("parley-header"));
   }
+});
+
+test("a working mod of that name is left alone, and so is the layout that uses it", () => {
+  const h = home(), layout = h.p(".config/herdr-app/layouts/mine.json"), old = h.p(".config/herdr-app/mods/parley-header");
+  writeFileSync(layout, '{ "mod": "parley-header" }\n'); mkdirSync(old); writeFileSync(join(old, "main.js"), "");
+  h.run(["claude"]);
+  assert.equal(readFileSync(layout, "utf8"), '{ "mod": "parley-header" }\n');
+  assert(existsSync(join(old, "main.js")));
 });

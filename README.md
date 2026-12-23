@@ -76,9 +76,9 @@ Changed your mind? Run `~/parley/setup` again to pick different agents, or [take
 
 ### Switching between chat and terminal
 
-Click **Terminal** in the chat to go to the agent's normal terminal view. A small **Chat** button floats over it, and takes you back. Drag it wherever you like and it'll stay there. It's the same conversation either way.
+Click **Terminal** in the chat to go to the agent's normal terminal view. A small **Chat** button floats over it, and takes you back. Drag it by its dots, and it'll stay where you put it. It's the same conversation either way.
 
-No button? It's gone after you restart Herdr, for example. Open Herdr's command palette, then pick **Parley: open a chat** and **Back to chat**.
+No button? Click into the terminal first. Still nothing? Open Herdr's command palette, then pick **Parley: open a chat** and **Back to chat**.
 
 Wait for your agent to finish its turn before switching. The output of commands like `/context` doesn't come along, but your messages and replies do.
 
@@ -140,11 +140,12 @@ Then run `~/parley/setup` again. Only Claude Code, Codex, OpenCode, and Antigrav
 
 ## ⬆️ Updating
 
+Close your open chats, then:
 ```bash
-cd ~/parley && git pull && cd mods/parley && npm ci
+cd ~/parley && git pull && ./setup
 ```
 
-Then restart Herdr.
+Press Enter at each question to keep your choices, then restart Herdr.
 
 ## 👋 Uninstalling
 

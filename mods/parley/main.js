@@ -23,7 +23,7 @@ export default class Parley extends View {
     const p = props() ?? {};
     this.dir = p.dir ?? null; this.agents = {}; this.known = [];
     this.error = null; this.state = null; this.open = new Set(); this.sent = 0; this.code = new Map();
-    if (checking()) return;
+    if (checking() || props()?.chip) return;
     cx.spawn(async (cx) => {
       this.agents = JSON.parse(await readTextFile(`${ROOT()}/agents.json`)); cx.notify();
       this.known = await knownAgents().catch(() => []); cx.notify();
@@ -221,15 +221,21 @@ export default class Parley extends View {
   }
 
   // Terminal's other half, left where Terminal was clicked. It floats, since the terminal's pane isn't Parley's to draw in,
-  // and shows only while the focused pane is a session's terminal. Dragging moves it for good.
+  // and shows only while the focused pane is a session's terminal. Herdr moves it by any press that isn't stopped, so the dots are
+  // the handle, and the button can't be pressed by dragging it.
   toTerminal(cx) {
-    openOverlay({ mod: "parley", props: { chip: true }, kind: "window", key: "parley-chat", frame: "none", at: "pointer" });
+    openOverlay({ mod: "parley", props: { chip: true }, kind: "window", key: "parley-chat", keep: true, frame: "none", at: "pointer" });
     this.put({ do: "swap" }, cx);
   }
 
   chip(t) {
+    // Herdr brings it back after a restart until it's closed, so it goes with the last session, and nothing is left once Parley is removed.
+    const all = terminals();
+    if (all.length && !all.some((x) => x.labels?.parley)) this.close();
     const back = this.back();
-    return div().when(Boolean(back), (e) => e.child(this.button("to-chat", "Chat", t, (cx) => toChat(back.pane, back.dir, cx))));
+    return div().when(Boolean(back), (e) => e.child(h_flex().items_center().rounded(14).bg(t.surface)
+      .child(div().pl(10).pr(6).text_size(12.5).text_color(t.dim).child("⠿"))
+      .child(this.button("to-chat", "Chat", t, (cx) => toChat(back.pane, back.dir, cx)).on_mouse_down("left", (_e, cx) => cx.stop_propagation()))));
   }
 
   picker(t) {

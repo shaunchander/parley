@@ -2,9 +2,9 @@
 //   node setup.mjs            asks which agents should open as a chat; run it again to change your mind
 //   node setup.mjs claude     the same without asking
 //   node setup.mjs remove     undoes all of it
-// It makes one link in Herdr's mods folder and one marked block in .zshrc, and nothing else.
+// It makes one link in Herdr's mods folder and one marked block in .zshrc. It also clears up after Parley's old second mod, parley-header.
 import { execFileSync } from "node:child_process";
-import { existsSync, lstatSync, readFileSync, readdirSync, readlinkSync, realpathSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs";
+import { existsSync, lstatSync, readFileSync, readdirSync, realpathSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { delimiter, dirname, join } from "node:path";
 import { createInterface } from "node:readline";
@@ -25,11 +25,12 @@ const installed = (name) => (process.env.PATH ?? "").split(delimiter).some((d) =
 // Parley's Chat button used to be a second mod, `parley-header`, that people named in their layout. Herdr shows an error on every pane while one still does.
 function dropHeader() {
   const layouts = join(herdr, "layouts"), at = join(mods, "parley-header");
+  if (existsSync(join(at, "main.js"))) return; // still a working mod, so not Parley's to undo
+  if (entry(at)?.isSymbolicLink()) { unlinkSync(at); console.log("✓ took parley-header out of Herdr"); }
   for (const f of existsSync(layouts) ? readdirSync(layouts).filter((n) => n.endsWith(".json")) : []) {
     const text = read(join(layouts, f));
     if (text.includes('"parley-header"')) { writeFileSync(join(layouts, f), text.replaceAll('"parley-header"', '"pane"')); console.log(`✓ put the usual pane header back in ${f}`); }
   }
-  if (entry(at)?.isSymbolicLink() && real(dirname(readlinkSync(at))) === real(dirname(root))) { unlinkSync(at); console.log("✓ took parley-header out of Herdr"); }
 }
 
 function closeChats() {
