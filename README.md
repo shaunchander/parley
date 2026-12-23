@@ -7,7 +7,8 @@ Coding agents are great, but reading long replies in a terminal isn't. parley gi
 
 - ✅ just type `claude`, `codex`, `opencode`, or `agy` like you always do
 - ✅ pick which agents use it, and leave the rest alone
-- ✅ easy-to-read replies, with tables, code blocks, and checklists
+- ✅ easy-to-read replies, with tables, colorful code, and checklists
+- ✅ watch replies as they're written, and see what your agent is up to
 - ✅ switch between chat and terminal without losing your place
 - ✅ type `/` (or `$` in Codex) to browse commands and skills
 - ✅ get a nudge when your agent finishes or needs you
