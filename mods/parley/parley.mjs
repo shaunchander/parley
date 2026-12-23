@@ -6,9 +6,10 @@ import { execFile, execFileSync, spawn } from "node:child_process";
 import { existsSync, mkdirSync, openSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, statSync, watch, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
+import { createInterface } from "node:readline";
 import { stripVTControlCharacters } from "node:util";
 
-const SWAP = 10; // the bridge's exit code when the person asked for the terminal
+const SWAP = 10, QUIT = 11; // the bridge's exit codes when the person asked for the terminal, or pressed Ctrl+C to leave
 const agent = process.argv[2], cwd = process.cwd(), root = import.meta.dirname, terminal = process.env.HC_TERMINAL_ID;
 const AGENTS = JSON.parse(readFileSync(join(root, "agents.json"), "utf8")), spec = AGENTS[agent];
 const say = (text) => console.error(`parley: ${stripVTControlCharacters(String(text)).replace(/\p{Cc}/gu, " ")}`);
@@ -77,7 +78,8 @@ for (const s of ["SIGTERM", "SIGHUP"]) process.on(s, () => { hungUp = true; want
 
 // What ACP can't say, so it takes code for each agent: whether the person has trusted this folder in the agent's own
 // prompt (its adapter doesn't ask, and a repo's settings can run code), and which session its TUI is on now, since
-// /clear, /new and /resume change it. An agent without an entry is assumed trusted and can't bring a new TUI session back.
+// /clear, /new and /resume change it. For an agent without an entry Parley asks about the folder itself, and a new TUI session can't
+// come to the chat.
 const parents = (path) => (dirname(path) === path ? [path] : [path, ...parents(dirname(path))]);
 const git = (...args) => { try { return execFileSync("git", ["rev-parse", "--path-format=absolute", ...args], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim(); } catch { return null; } };
 const claudeDir = process.env.CLAUDE_CONFIG_DIR;
@@ -120,7 +122,20 @@ const HARNESS = {
     },
   },
 }[agent];
-const trusted = () => HARNESS?.trusted() ?? true;
+const trustFile = join(home, "trusted.json");
+const trusted = () => (HARNESS ? HARNESS.trusted() : parents(cwd).some((p) => read(trustFile)?.[agent]?.includes(p)));
+async function askTrust() {
+  const rl = createInterface({ input: process.stdin, output: process.stderr });
+  const answer = await new Promise((resolve) => {
+    rl.on("SIGINT", () => rl.close()); rl.on("close", () => resolve(""));
+    rl.question(`Do you trust ${JSON.stringify(cwd)}?\nIts settings can run code on your computer as soon as ${agent} starts. [y/N] `, resolve);
+  });
+  rl.close();
+  if (!/^y(es)?$/i.test(answer.trim())) return false;
+  const all = read(trustFile) ?? {};
+  writeFileSync(trustFile, JSON.stringify({ ...all, [agent]: [...(all[agent] ?? []), cwd] }), { mode: 0o600 });
+  return true;
+}
 
 // Gives the terminal its place back from the chat. False when the person closed the chat, which was this pane.
 async function restore() {
@@ -168,6 +183,7 @@ async function chat() {
   const code = await done;
   clearInterval(status); clearInterval(alive);
   if (code === SWAP) wanted ??= "swap";
+  if (code === QUIT) wanted ??= "leave";
   const s = read(state);
   canLoad = s?.canLoad ?? canLoad;
   // A session nobody has spoken in was never saved, so there'd be nothing to resume.
@@ -200,7 +216,11 @@ async function tui() {
 
 label(dir);
 let side = chat;
-if (spec.tui && !trusted()) { side = tui; say("new folder, so the terminal comes first to ask if you trust it. Then press Chat."); }
+if (!HARNESS && !trusted() && !(await askTrust())) {
+  label(""); rmSync(dir, { recursive: true, force: true });
+  fail(`no chat in a folder you don't trust${spec.tui ? `. For its own terminal version, run: command ${agent}` : ""}`);
+}
+if (HARNESS && spec.tui && !trusted()) { side = tui; say("new folder, so the terminal comes first to ask if you trust it. Then press Chat."); }
 while (side) {
   turn++; wanted = null;
   await side();
@@ -208,5 +228,7 @@ while (side) {
 }
 rmSync(dir, { recursive: true, force: true });
 if (wanted === "closed") execFileSync("hc", ["kill", terminal]);
+if (wanted === "leave" && process.stdout.isTTY) process.stdout.write("\r\x1b[J"); // what a TUI left on the line
+if (wanted === "leave" && id && spec.resume) say(`pick this up again with: ${spec.resume.join(" ").replace("{id}", id)}`);
 if (!hungUp && wanted !== "closed") { label(""); report("idle"); }
 process.exit(0);

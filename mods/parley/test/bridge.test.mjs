@@ -4,7 +4,7 @@ import { existsSync, mkdtempSync, readFileSync, statSync, writeFileSync } from "
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { matches } from "../commands.js";
+import { doing, matches, parts } from "../commands.js";
 
 const here = import.meta.dirname;
 async function open(t, { load, env } = {}) {
@@ -126,4 +126,35 @@ test("the agent's own signs open the list, and an exact match comes first", asyn
   assert.deepEqual(found("use $de"), ["$deck"]);
   assert.deepEqual(found("use /re"), []);
   assert.deepEqual(found("/review "), []);
+});
+
+test("the indicator says what the agent is doing", () => {
+  const user = { kind: "user" }, tool = (status) => ({ kind: "tool", title: "ls", status }), at = (status, ...rows) => doing({ status, rows });
+  assert.equal(at("working", user), "Working");
+  assert.equal(at("working", user, { kind: "thought" }), "Thinking");
+  assert.equal(at("working", user, tool("in_progress"), { kind: "text" }), "Running ls");
+  assert.equal(at("working", user, tool("completed"), { kind: "text" }), "Writing");
+  assert.equal(at("working", tool("pending"), user), "Working"); // left by a stopped turn
+  assert.equal(at("idle", user, tool("pending")), null);
+  assert.equal(at("blocked", user, tool("pending")), null);
+});
+
+test("a reply splits into prose and code, even while a block is still being written", () => {
+  assert.deepEqual(parts("Hi\n```ts\nlet a;\n```\nBye"), [{ text: "Hi" }, { lang: "ts", text: "let a;" }, { text: "Bye" }]);
+  assert.deepEqual(parts("```PY title=x\nprint("), [{ lang: "py", text: "print(" }]);
+  assert.deepEqual(parts("````md\n```js\n1\n```\n````"), [{ lang: "md", text: "```js\n1\n```" }]);
+  assert.deepEqual(parts("1. a\n   ```sh\n   ls\n   ```"), [{ text: "1. a\n   ```sh\n   ls\n   ```" }]);
+  assert.deepEqual(parts("```js\n1\n  ```\nBye"), [{ lang: "js", text: "1" }, { text: "Bye" }]);
+  assert.deepEqual(parts("~~~js `t`\n1\n~~~\nBye"), [{ lang: "js", text: "1" }, { text: "Bye" }]);
+  assert.deepEqual(parts("See [a]\n```\n1\n```\n[a]: http://b"), [{ text: "See [a]\n\n[a]: http://b" }, { lang: "", text: "1" }, { text: "[a]: http://b\n\n[a]: http://b" }]);
+  assert.deepEqual(parts("```not a fence``` here"), [{ text: "```not a fence``` here" }]);
+});
+
+test("a hostile reply can't hang the chat or fill it with code views", () => {
+  const start = Date.now();
+  for (const line of ["```" + " ".repeat(199_000) + "`", "~~~" + "x".repeat(199_000) + "`", "`".repeat(199_000) + " `", "[".repeat(199_000)]) parts(line);
+  assert(Date.now() - start < 500);
+  const many = parts("```\n```\n".repeat(25_000));
+  assert.equal(many.filter((p) => p.lang !== undefined).length, 40);
+  assert(many.at(-1).text.startsWith("```\n```"));
 });

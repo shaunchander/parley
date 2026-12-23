@@ -1,14 +1,14 @@
 # parley
 
-A coding agent's session as a chat instead of a terminal: readable replies, tool calls you can open, permission requests as cards, and a button to go to the agent's own terminal interface and back on the same session. It works with Claude Code and Codex over the Agent Client Protocol (ACP), and can be given others.
+A coding agent's session as a chat instead of a terminal: readable replies, tool calls you can open, permission requests as cards, and a button to go to the agent's own terminal interface and back on the same session. It works with Claude Code, Codex, OpenCode and Antigravity over the Agent Client Protocol (ACP), and can be given others.
 
 ![parley](preview.png)
 
-**Before adding it:** this is more than a mod folder. It runs Node programs and the agents themselves, needs `npm ci` in `mods/parley` (about 800 MB, from the npm registry), and reads and writes `~/.local/state/parley`. To check that a folder is trusted it reads `~/.claude.json` or `~/.codex/config.toml`, and to follow a session it reads file names in `~/.claude`. Two parts are optional and need the person's say: a line in `~/.zshrc`, and `parley-header` in place of `pane` in their layout. Keep the folder names: `parley.mjs` opens the mod by the name `parley`.
+**Before adding it:** this is more than a mod folder. It runs Node programs and the agents themselves, needs `npm ci` in `mods/parley` (about 800 MB, from the npm registry), and reads and writes `~/.local/state/parley`. To check that a folder is trusted it reads `~/.claude.json` or `~/.codex/config.toml`, and to follow a session it reads file names in `~/.claude`. `node mods/parley/setup.mjs` does the install and asks which agents should open as a chat when their name is typed; `setup.mjs remove` undoes it. Two parts are optional and need the person's say: its lines in `~/.zshrc`, and `parley-header` in place of `pane` in their layout. Keep the folder names: `parley.mjs` opens the mod by the name `parley`.
 
 ## What you see
 
-- **Picker** (420px dialog, "Parley: new agent chat" in the palette): "New agent chat" at 14px semibold, one pill button per agent, and "Opens a tab in this space" at 12px.
+- **Picker** (420px dialog, "Parley: open a chat" in the palette): "Back to chat" when the focused pane is a parley terminal, "New agent chat" at 14px semibold, one pill button per installed agent, and "Opens a tab in this space" at 12px.
 - **Thread:** one column, at most 860px wide, centered, 12px between rows, on `canvas`.
   - The person's messages: right-aligned bubbles, `solid`, radius 14, at most 600px wide.
   - Replies: Markdown at 14px with a 22px line height. Images are shown as links.
@@ -25,7 +25,8 @@ A coding agent's session as a chat instead of a terminal: readable replies, tool
 - **blocked:** the dot takes `blocked` and the card shows. Its buttons ignore presses for the first 600 ms, so a second click can't answer a new request.
 - **done, idle:** the dot goes quiet. If the chat isn't focused, it posts a notice that focuses it when clicked.
 - **Terminal** ends the chat's agent and resumes the session in the agent's TUI, in the same pane. **Chat** does the reverse. Either waits for the turn to finish and says so.
-- A folder the person hasn't trusted opens in the TUI first, so the agent can ask.
+- A folder the person hasn't trusted opens in the TUI first, so the agent can ask. For agents other than Claude Code and Codex, parley asks in the terminal, once per folder.
+- **Ctrl+C** stops the turn, else clears the message, else ends the chat and gives the shell back in the same pane. A second press during a turn leaves at once.
 - Closing the chat ends the agent and its shell, and deletes parley's copy of the conversation.
 - Typing a sign the agent's commands start with (`/`, or Codex's `$`) opens the list. Up, Down, Enter, Tab and Escape work in it.
 - Nothing animates, except the stock header's spinner.

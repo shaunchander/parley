@@ -60,6 +60,7 @@ export default class Pane extends View {
   // Parley's switch, on a terminal its launcher has labelled: this is a Parley session's TUI. See parley.mjs.
   launcher(p) { return p.terminal && terminals().find((x) => x.address === p.terminal)?.labels?.parley; }
 
+  // The same as parley/switch.js: a mod can't import from another.
   toChat(p, cx) {
     if (p.status === "working" || p.status === "blocked") { notify({ title: "Parley", body: "Wait for the turn to finish first" }); return; }
     const dir = this.launcher(p), look = async () => JSON.parse(await readTextFile(`${dir}/launcher.json`).catch(() => null) ?? "null");

@@ -1,4 +1,6 @@
 {
   "claude": { "acp": ["claude-agent-acp"], "app": "claude-code", "tui": ["claude"], "resume": ["claude", "--resume", "{id}"] },
-  "codex": { "acp": ["codex-acp"], "app": "codex", "tui": ["codex", "--no-daemon"], "resume": ["codex", "--no-daemon", "resume", "{id}"] }
+  "codex": { "acp": ["codex-acp"], "app": "codex", "tui": ["codex", "--no-daemon"], "resume": ["codex", "--no-daemon", "resume", "{id}"] },
+  "opencode": { "acp": ["opencode", "acp"], "tui": ["opencode"], "resume": ["opencode", "--session", "{id}"] },
+  "agy": { "acp": ["agy", "acp", "--process-per-session"], "app": "antigravity", "tui": ["agy"], "resume": ["agy", "--conversation", "{id}"] }
 }

@@ -2,5 +2,5 @@
   "place": "none",
   "title": "Parley",
   "overlay": { "kind": "dialog", "width": 420 },
-  "palette": [{ "title": "Parley: new agent chat", "command": "mod.open", "args": { "name": "parley" }, "words": "acp claude codex chat" }]
+  "palette": [{ "title": "Parley: open a chat", "command": "mod.open", "args": { "name": "parley" }, "words": "acp claude codex opencode antigravity chat back" }]
 }

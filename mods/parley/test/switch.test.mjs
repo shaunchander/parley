@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 
 const here = import.meta.dirname;
-async function open(t, { agent = "claude", trust = true, env = {}, cwd: at, setup } = {}) {
+async function open(t, { agent = "claude", trust = true, env = {}, cwd: at, setup, answer } = {}) {
   const top = realpathSync(mkdtempSync(join(tmpdir(), "parley-sw-"))), p = (...x) => join(top, ...x);
   for (const d of ["bin", "home", "mods", "mods/parley", "work", "state", "fake"]) mkdirSync(p(d));
   for (const f of ["parley.mjs", "bridge.mjs"]) cpSync(join(here, "..", f), p("mods/parley", f));
@@ -18,14 +18,16 @@ async function open(t, { agent = "claude", trust = true, env = {}, cwd: at, setu
   writeFileSync(p("mods/parley/agents.json"), JSON.stringify({ claude: spec, codex: spec, other: spec }));
   writeFileSync(p("herdr.json"), JSON.stringify({ terminal: "term0", chat: null, n: 0 })); writeFileSync(p("log"), "");
   const cwd = at ? p(at) : p("work");
+  if (trust) { mkdirSync(p("state/parley")); writeFileSync(p("state/parley/trusted.json"), JSON.stringify({ other: [cwd] })); }
   if (trust) writeFileSync(p("home/.claude.json"), JSON.stringify({ projects: { [cwd]: { hasTrustDialogAccepted: true } } }));
   setup?.(p);
-  const run = spawn(process.execPath, [p("mods/parley/parley.mjs"), agent], { cwd, stdio: ["ignore", "ignore", "pipe"], env: { ...process.env, CLAUDE_CONFIG_DIR: "", CODEX_HOME: "", HOME: p("home"), XDG_STATE_HOME: p("state"), HC_TERMINAL_ID: "t1", FAKE: top, PATH: `${p("bin")}:${process.env.PATH}`, ...env } });
+  const run = spawn(process.execPath, [p("mods/parley/parley.mjs"), agent], { cwd, stdio: ["pipe", "ignore", "pipe"], env: { ...process.env, CLAUDE_CONFIG_DIR: "", CODEX_HOME: "", HOME: p("home"), XDG_STATE_HOME: p("state"), HC_TERMINAL_ID: "t1", FAKE: top, PATH: `${p("bin")}:${process.env.PATH}`, ...env } });
+  run.stdin.end(answer ?? "");
   let err = ""; run.stderr.on("data", (d) => { err += d; });
   const exit = new Promise((r) => run.on("exit", r));
   t.after(async () => { run.kill(); await Promise.race([exit, new Promise((r) => setTimeout(r, 5000))]); rmSync(top, { recursive: true, force: true }); });
   const json = (f) => { try { return JSON.parse(readFileSync(f, "utf8")); } catch { return null; } };
-  const dir = () => { const d = readdirSync(p("state/parley"))[0]; return d && p("state/parley", d); };
+  const dir = () => { const d = readdirSync(p("state/parley")).find((n) => n !== "trusted.json"); return d && p("state/parley", d); };
   const launcher = () => { try { return json(join(dir(), "launcher.json")); } catch { return null; } };
   const herdr = () => json(p("herdr.json")), log = () => readFileSync(p("log"), "utf8").split("\n").filter(Boolean);
   const state = () => { try { return json(join(dir(), String(launcher().run), "state.json")); } catch { return null; } };
@@ -163,6 +165,17 @@ test("a Herdr error doesn't end the person's terminal", async (t) => {
   assert(quiet(s));
 });
 
+for (const busy of [false, true]) test(`Ctrl+C gives the shell back in its pane${busy ? ", even mid-turn" : ""}`, async (t) => {
+  const s = await open(t);
+  await s.chat(); await s.say("Hello");
+  if (busy) { s.put({ do: "send", text: "Count" }); await s.until(() => s.state().status === "working"); }
+  s.put({ do: "quit" });
+  assert.equal(await s.exit, 0);
+  assert(s.herdr().terminal && !s.herdr().chat && quiet(s));
+  assert(!s.log().some((l) => l.startsWith("tui")));
+  assert.match(s.err(), /pick this up again with: fake-tui resume s1/);
+});
+
 test("a chat pane that won't close doesn't hold the terminal back", async (t) => {
   const s = await open(t);
   await s.chat(); await s.say("Hello");
@@ -210,13 +223,34 @@ test("closing the chat ends its agent and its terminal, and deletes the transcri
   writeFileSync(s.p("herdr.json"), JSON.stringify({ ...s.herdr(), chat: null }));
   await s.exit;
   assert(s.log().includes("hc kill t1"));
-  assert.deepEqual(readdirSync(s.p("state/parley")), []);
+  assert.deepEqual(readdirSync(s.p("state/parley")), ["trusted.json"]);
 });
 
 test("a folder that holds Parley's files gets the plain terminal", async (t) => {
   const s = await open(t, { cwd: "state" });
   await s.until(() => s.log().at(-1) === "tui new");
   assert(!s.log().includes("pane.split"));
+});
+
+test("an agent with no trust record of its own: Parley asks once, and remembers yes", async (t) => {
+  const s = await open(t, { agent: "other", trust: false, answer: "y\n" });
+  await s.chat();
+  assert.match(s.err(), /Do you trust/);
+  assert.deepEqual(JSON.parse(readFileSync(s.p("state/parley/trusted.json"), "utf8")), { other: [s.p("work")] });
+});
+
+for (const answer of ["n\n", "\n", ""]) test(`no chat, and nothing started, after ${JSON.stringify(answer)}`, async (t) => {
+  const s = await open(t, { agent: "other", trust: false, answer });
+  assert.equal(await s.exit, 1);
+  assert(!s.log().some((l) => l === "pane.split" || l.startsWith("tui")));
+});
+
+test("PARLEY_AGENTS picks which agents are wrapped", () => {
+  const wrapped = (set) => execFileSync("zsh", ["-fc", `${set}; source ${JSON.stringify(join(here, "../parley.zsh"))}; print -l \${(ok)functions}`], { encoding: "utf8" }).trim().split("\n").filter(Boolean);
+  assert.deepEqual(wrapped(":"), ["agy", "claude", "codex", "opencode"]);
+  assert.deepEqual(wrapped('PARLEY_AGENTS="claude opencode"'), ["claude", "opencode"]);
+  assert.deepEqual(wrapped("PARLEY_AGENTS=(codex)"), ["codex"]);
+  assert.deepEqual(wrapped('PARLEY_AGENTS=""'), []);
 });
 
 test("parley.zsh wraps agents, wherever it is, and leaves an alias alone", (t) => {
