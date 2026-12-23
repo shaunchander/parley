@@ -55,6 +55,8 @@ export default class Parley extends View {
         if (paths.some((x) => !x.startsWith(`${this.dir}/in`))) this.read(cx);
       }
     });
+    // A hidden chat isn't drawn, so render alone would never see the person leave.
+    cx.timer.every(250, () => this.arrive());
     // A wake can be missed.
     cx.timer.every(5000, (cx) => this.read(cx));
   }
@@ -116,8 +118,10 @@ export default class Parley extends View {
   async title() {
     if (this.titled || !props()?.launcher) return;
     const { view } = JSON.parse(await readTextFile(`${props().launcher}/launcher.json`).catch(() => null) ?? "{}");
+    // After a switch the file can still name the last chat's pane, which is gone.
+    if (!panes().some((p) => p.pane === view)) return;
     this.view = view;
-    if (!view || this.titled || !this.known.length) return;
+    if (this.titled || !this.known.length) return;
     this.titled = true;
     run("pane.rename", { pane: view, name: this.who().name });
   }
@@ -150,6 +154,13 @@ export default class Parley extends View {
   atEnd() {
     const s = this.scroll;
     return s.offset().y + s.viewport_size().height >= s.content_size().height - 40;
+  }
+
+  // Coming to this chat's tab puts the cursor in the message box. Not a click from a pane beside it, which may be selecting text.
+  arrive() {
+    const at = focused(), came = at?.tab !== this.tab;
+    this.tab = at?.tab;
+    if (came && this.view && at?.pane === this.view) this.input.focus();
   }
 
   get status() { return this.state?.status ?? "starting"; }
@@ -275,10 +286,7 @@ export default class Parley extends View {
     const t = theme();
     if (!this.dir) return this.picker(t);
     if (!this.input) return div();
-    // Coming to this chat's tab puts the cursor in the message box. Not a click from a pane beside it, which may be selecting text.
-    const at = focused(), came = at?.tab !== this.tab;
-    this.tab = at?.tab;
-    if (came && this.view && at?.pane === this.view) this.input.focus();
+    this.arrive();
     const s = this.state, act = s && doing(s), status = this.status, busy = status === "working" || status === "blocked";
     const use = s?.usage?.size ? ` · ${Math.round((s.usage.used / s.usage.size) * 100)}% context` : "";
     const error = this.error ?? s?.error ?? s?.notice, who = this.who(), found = status === "ended" ? [] : this.found();
