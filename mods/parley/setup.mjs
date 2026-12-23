@@ -22,10 +22,14 @@ const real = (path) => { try { return realpathSync(path); } catch { return null;
 const entry = (path) => { try { return lstatSync(path); } catch { return null; } };
 const installed = (name) => (process.env.PATH ?? "").split(delimiter).some((d) => d && existsSync(join(d, name)));
 
-function remove() {
+function closeChats() {
   let open = [];
   try { open = readdirSync(state).filter((n) => { try { process.kill(JSON.parse(readFileSync(join(state, n, "launcher.json"), "utf8")).pid, 0); return true; } catch { return false; } }); } catch {}
   if (open.length) fail("close your open Parley chats first, then run this again");
+}
+
+function remove() {
+  closeChats();
   const rc = read(zshrc);
   if (BLOCK.test(rc)) { writeFileSync(zshrc, rc.replace(BLOCK, "")); console.log(`✓ took Parley's lines out of ${zshrc}`); }
   // The one layout edit the README offers.
@@ -68,8 +72,11 @@ const at = join(mods, "parley"), old = entry(at);
 if (old && !old.isSymbolicLink() && real(at) !== real(root)) fail(`${at} is already there, and it isn't mine to replace`);
 const picked = args.length ? [...new Set(args)] : await choose();
 
-if (!existsSync(join(root, "node_modules/@agentclientprotocol/sdk"))) {
-  console.log("\nInstalling (about 85 MB)…");
+// Again after an update that changed what Parley needs.
+const changed = (name) => entry(join(root, name))?.mtimeMs ?? 0;
+if (changed("node_modules/.package-lock.json") < Math.max(changed("package-lock.json"), changed(".npmrc"))) {
+  closeChats(); // they run from the files npm is about to replace
+  console.log("\nInstalling (about 28 MB)…");
   try { execFileSync("npm", ["ci", "--no-audit", "--no-fund"], { cwd: root, stdio: "inherit" }); } catch { fail("npm couldn't finish, so nothing else was changed. Try again"); }
 }
 if (real(at) !== real(root)) { if (old) unlinkSync(at); symlinkSync(root, at); }

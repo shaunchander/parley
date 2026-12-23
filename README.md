@@ -16,14 +16,14 @@ Coding agents are great, but reading long replies in a terminal isn't. parley gi
 
 ## Getting started
 
-You'll need a Mac with the [Herdr](https://herdr.dev) app and [Node](https://nodejs.org) 22 or newer. You should also be signed in to your agent already.
+You'll need a Mac with the [Herdr](https://herdr.dev) app and [Node](https://nodejs.org) 22 or newer. You should also have your agent installed and be signed in to it.
 
 ```bash
 git clone https://github.com/shaunchander/parley.git ~/parley
 ~/parley/setup
 ```
 
-It asks which agents you want to open as a chat, then sets everything up (the install is about 85 MB, and it uses the agents you already have). Open a new pane in Herdr and type `claude`, or whichever you picked.
+It asks which agents you want to open as a chat, then sets everything up (the install is about 28 MB, and it uses the agents you already have). Open a new pane in Herdr and type `claude`, or whichever you picked.
 
 🎉 You're now chatting with your agent!
 
@@ -36,7 +36,7 @@ Install parley for me. It's a mod for the Herdr app on Mac that shows coding age
 
 1. Check that I'm on a Mac, that `node --version` is 22 or newer, and that ~/.config/herdr-app exists. If something is missing, tell me what to install and stop.
 2. Check which of these commands I have: claude, codex, opencode, agy. Ask me which ones should open as a chat, and wait for my answer.
-3. Tell me what setup will change: it links parley into ~/.config/herdr-app/mods, adds a marked block to the end of ~/.zshrc, and installs about 85 MB into ~/parley. Ask if that's OK before going on.
+3. Tell me what setup will change: it links parley into ~/.config/herdr-app/mods, adds a marked block to the end of ~/.zshrc, and installs about 28 MB into ~/parley. Ask if that's OK before going on.
 4. Run `git clone https://github.com/shaunchander/parley.git ~/parley`. If ~/parley already exists, don't delete or overwrite it. Ask me what to do.
 5. Run `~/parley/setup` followed by the names I picked, for example `~/parley/setup claude codex`. It can take a few minutes, so give it time.
 6. Check that ~/.config/herdr-app/mods/parley links to ~/parley/mods/parley, and that ~/.zshrc has the "# >>> parley >>>" block.
