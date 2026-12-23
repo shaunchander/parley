@@ -29,7 +29,28 @@ It asks which agents you want to open as a chat, then sets everything up (the in
 
 ### What does it change?
 
-Two small things: a link in Herdr's `mods` folder, and a few marked lines at the end of your `~/.zshrc`. Your agents and their settings aren't touched.
+Two small things. Your agents and their settings aren't touched.
+
+**1. A link in Herdr's `mods` folder**, so Herdr can find parley.
+
+**2. A few lines at the end of your `~/.zshrc`**, listing the agents you picked:
+```bash
+# >>> parley >>>
+PARLEY_AGENTS="claude codex"
+source '/Users/you/parley/mods/parley/parley.zsh'
+# <<< parley <<<
+```
+
+### So what happens when I type `claude`?
+
+Those lines give your shell its own small `claude` command, which runs before the real one (same for `codex` and any others you picked). The real program isn't replaced or changed. Here's what it does:
+
+1. **It checks where you are.** If you're in a Herdr pane and typed just `claude`, it starts parley. Anywhere else, or with anything after the name, it runs the real `claude` as usual.
+2. **parley starts your agent in the background** and opens the chat in place of that pane. In a folder you haven't trusted yet, you'll see the terminal version first, so you can be asked about it.
+3. **Click Terminal** and parley stops the background agent, brings your pane back, and opens the same session in the real `claude`. **Chat** does the reverse.
+4. **Close the chat** and the agent stops, and so does parley. Press Ctrl+C instead if you want your shell back in the same pane.
+
+Want to read it for yourself? It's all in [`parley.zsh`](mods/parley/parley.zsh), and it's only a few lines long.
 
 Changed your mind? Run `~/parley/setup` again to pick different agents, or [take it all out](#-uninstalling) with one command.
 
