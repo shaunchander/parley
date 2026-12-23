@@ -18,6 +18,7 @@ An open session's files are in `~/.local/state/parley` (or `$XDG_STATE_HOME/parl
 One line in `parley/agents.json`, keyed by the name Herdr knows the agent by, so its name and icon come along. Keep it on one line: `parley.zsh` reads the file with `sed`.
 
 - `acp`: the command that speaks ACP over stdio, or the folder name of an `@agentclientprotocol` package.
+- `own` (optional, needs `tui`): the variable that tells the adapter which copy of the agent to run. Parley sets it to the installed one, and `.npmrc` keeps npm from downloading the copy the adapter would use.
 - `tui` (optional): the command for its own interface. It's used in folders that can't have a chat, and lets `parley.zsh` wrap the agent's name.
 - `resume` (optional, needs `tui`): the same, for session `{id}`. Without it there's no **Terminal** button, since switching would lose the conversation.
 - `app` (optional): the name its status is reported under in Herdr.

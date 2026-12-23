@@ -69,7 +69,7 @@ if (old && !old.isSymbolicLink() && real(at) !== real(root)) fail(`${at} is alre
 const picked = args.length ? [...new Set(args)] : await choose();
 
 if (!existsSync(join(root, "node_modules/@agentclientprotocol/sdk"))) {
-  console.log("\nInstalling (about 800 MB, since it includes the agents)…");
+  console.log("\nInstalling (about 85 MB)…");
   try { execFileSync("npm", ["ci", "--no-audit", "--no-fund"], { cwd: root, stdio: "inherit" }); } catch { fail("npm couldn't finish, so nothing else was changed. Try again"); }
 }
 if (real(at) !== real(root)) { if (old) unlinkSync(at); symlinkSync(root, at); }

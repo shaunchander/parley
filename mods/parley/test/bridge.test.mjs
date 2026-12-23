@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
-import { spawn } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { spawn, spawnSync } from "node:child_process";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -157,4 +157,18 @@ test("a hostile reply can't hang the chat or fill it with code views", () => {
   const many = parts("```\n```\n".repeat(25_000));
   assert.equal(many.filter((p) => p.lang !== undefined).length, 40);
   assert(many.at(-1).text.startsWith("```\n```"));
+});
+
+test("Claude and Codex need the person's own copy, and one the adapter can use", () => {
+  const top = mkdtempSync(join(tmpdir(), "parley-own-")), bin = join(top, "bin");
+  mkdirSync(bin);
+  const { CLAUDE_CODE_EXECUTABLE: _a, CODEX_PATH: _b, ...env } = process.env;
+  const run = (name) => spawnSync(process.execPath, [join(here, "../bridge.mjs"), join(top, "s"), top, name], { encoding: "utf8", env: { ...env, PATH: `${bin}:/usr/bin:/bin` }, timeout: 8000 });
+  for (const name of ["claude", "codex"]) {
+    assert.match(run(name).stderr, new RegExp(`^can't find ${name}\\.`));
+    writeFileSync(join(bin, name), "#!/bin/sh\necho 0.9.10\n", { mode: 0o755 });
+    const r = run(name);
+    assert.equal(r.status, 1);
+    assert.match(r.stderr, /is version 0\.9\.10, and a chat needs \d+\.\d+\.\d+ or newer/);
+  }
 });

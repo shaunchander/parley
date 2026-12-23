@@ -3,7 +3,7 @@
 // Writes <dir>/state.json for the mod to draw. Reads commands the mod drops in <dir>/in/*.json:
 // The agent's commands go in <dir>/commands.json, as the text to type for each.
 //   { do: "send", text } | { do: "stop" } | { do: "answer", id, option } | { do: "swap" }: end if idle, with exit code 10
-import { spawn } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, watch, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { Readable, Writable } from "node:stream";
@@ -17,9 +17,20 @@ mkdirSync(inbox, { recursive: true, mode: 0o700 });
 
 // Resolved by path, because a package's `exports` can hide its bin.
 const AGENTS = JSON.parse(readFileSync(join(import.meta.dirname, "agents.json"), "utf8"));
-const [program, ...rest] = AGENTS[agent[0]]?.acp ?? agent;
-const adapter = join(import.meta.dirname, "node_modules/@agentclientprotocol", program, "dist/index.js");
+const spec = AGENTS[agent[0]], [program, ...rest] = spec?.acp ?? agent;
+const home = join(import.meta.dirname, "node_modules/@agentclientprotocol", program), adapter = join(home, "dist/index.js");
 const argv = existsSync(adapter) ? [process.execPath, adapter, ...rest] : [program, ...rest];
+// `own` is the variable that tells an adapter which copy of its agent to run: the person's, since none comes with Parley.
+if (spec?.own) {
+  const name = spec.tui[0], stop = (why) => { console.error(why); process.exit(1); };
+  const ask = (...command) => { try { return execFileSync(command[0], command.slice(1), { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], timeout: 10_000 }).trim(); } catch { return ""; } };
+  const path = process.env[spec.own] ||= ask("/usr/bin/which", name);
+  if (!path) stop(`can't find ${name}. Install it, then try again`);
+  // The adapter's package.json has the oldest version it works with. One that won't say its version is left for the adapter to judge.
+  const oldest = Object.entries(JSON.parse(readFileSync(join(home, "package.json"), "utf8"))).find(([key]) => /^minimum\w+Version$/.test(key))?.[1];
+  const version = ask(path, "--version").match(/\d+\.\d+\.\d+/)?.[0];
+  if (oldest && version && version.localeCompare(oldest, undefined, { numeric: true }) < 0) stop(`your ${name} is version ${version}, and a chat needs ${oldest} or newer. Update it, then try again`);
+}
 
 // shortcut: the mod reads at most 1 MiB, so old rows drop off and long text is cut. Page from a log if this is kept.
 const MAX_ROWS = 200, MAX_TEXT = 4000, MAX_REPLY = 200_000, MAX_STATE = 900_000, MAX_ASK = 150_000, MAX_TITLE = 300;

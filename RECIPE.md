@@ -4,7 +4,7 @@ A coding agent's session as a chat instead of a terminal: readable replies, tool
 
 ![parley](preview.png)
 
-**Before adding it:** this is more than a mod folder. It runs Node programs and the agents themselves, needs `npm ci` in `mods/parley` (about 800 MB, from the npm registry), and reads and writes `~/.local/state/parley`. To check that a folder is trusted it reads `~/.claude.json` or `~/.codex/config.toml`, and to follow a session it reads file names in `~/.claude`. `node mods/parley/setup.mjs` does the install and asks which agents should open as a chat when their name is typed; `setup.mjs remove` undoes it. Two parts are optional and need the person's say: its lines in `~/.zshrc`, and `parley-header` in place of `pane` in their layout. Keep the folder names: `parley.mjs` opens the mod by the name `parley`.
+**Before adding it:** this is more than a mod folder. It runs Node programs and the agents themselves, needs `npm ci` in `mods/parley` (about 85 MB, from the npm registry; it runs the `claude` and `codex` already installed), and reads and writes `~/.local/state/parley`. To check that a folder is trusted it reads `~/.claude.json` or `~/.codex/config.toml`, and to follow a session it reads file names in `~/.claude`. `node mods/parley/setup.mjs` does the install and asks which agents should open as a chat when their name is typed; `setup.mjs remove` undoes it. Two parts are optional and need the person's say: its lines in `~/.zshrc`, and `parley-header` in place of `pane` in their layout. Keep the folder names: `parley.mjs` opens the mod by the name `parley`.
 
 ## What you see
 
