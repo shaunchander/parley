@@ -171,7 +171,6 @@ async function chat() {
     view = run("pane.split", { direction: "right", pane, mod: "parley", props: { agent, dir: at, launcher: dir } }).pane;
     run("terminal.park", { terminal });
   } catch (e) { child.kill(); await done; if (view) attempt(() => run("pane.close", { pane: view })); label(""); rmSync(dir, { recursive: true, force: true }); fail(reason(e)); }
-  label(dir); // how the Chat button finds this session. Not sooner, since Herdr can drop a label set while it opens the tab.
   publish("chat");
   let last = null, misses = 0;
   const status = setInterval(() => { const s = read(state)?.status; if (s !== last && ["idle", "working", "blocked"].includes(s)) report(s === "idle" && last === "working" ? "done" : s); last = s ?? last; }, 300);
@@ -199,7 +198,6 @@ async function chat() {
 
 async function tui() {
   const [command, ...args] = id && spec.resume ? spec.resume.map((a) => a.replace("{id}", id)) : spec.tui;
-  label(dir);
   child = spawn(command, args, { stdio: "inherit" });
   const done = ended(child), pid = child.pid;
   publish("terminal");
@@ -216,6 +214,7 @@ async function tui() {
   try { execFileSync("stty", ["sane"], { stdio: ["inherit", "ignore", "ignore"] }); } catch {}
 }
 
+label(dir);
 let side = chat;
 if (!HARNESS && !trusted() && !(await askTrust())) {
   label(""); rmSync(dir, { recursive: true, force: true });
